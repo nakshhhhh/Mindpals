@@ -9,25 +9,25 @@ type Mood = "happy" | "sad" | "calm" | "angry";
 
 // ---- Import Lottie animations ----
 // Dog
-import dogHappy from "../../animations/dog/happy.json";
-import dogSad from "../../animations/dog/sad.json";
-import dogCalm from "../../animations/dog/calm.json";
-import dogAngry from "../../animations/dog/angry.json";
+import dogHappy from "../assets/animations/dog/happy.json";
+import dogSad from "../assets/animations/dog/sad.json";
+import dogCalm from "../assets/animations/dog/calm.json";
+import dogAngry from "../assets/animations/dog/angry.json";
 // Cat
-import catHappy from "../../animations/cat/happy.json";
-import catSad from "../../animations/cat/sad.json";
-import catCalm from "../../animations/cat/calm.json";
-import catAngry from "../../animations/cat/angry.json";
+import catHappy from "../assets/animations/cat/happy.json";
+import catSad from "../assets/animations/cat/sad.json";
+import catCalm from "../assets/animations/cat/calm.json";
+import catAngry from "../assets/animations/cat/angry.json";
 // Rabbit
-import rabbitHappy from "../../animations/rabbit/happy.json";
-import rabbitSad from "../../animations/rabbit/sad.json";
-import rabbitCalm from "../../animations/rabbit/calm.json";
-import rabbitAngry from "../../animations/rabbit/angry.json";
+import rabbitHappy from "../assets/animations/rabbit/happy.json";
+import rabbitSad from "../assets/animations/rabbit/sad.json";
+import rabbitCalm from "../assets/animations/rabbit/calm.json";
+import rabbitAngry from "../assets/animations/rabbit/angry.json";
 // Penguin
-import penguinHappy from "../../animations/penguin/happy.json";
-import penguinSad from "../../animations/penguin/sad.json";
-import penguinCalm from "../../animations/penguin/calm.json";
-import penguinAngry from "../../animations/penguin/angry.json";
+import penguinHappy from "../assets/animations/penguin/happy.json";
+import penguinSad from "../assets/animations/penguin/sad.json";
+import penguinCalm from "../assets/animations/penguin/calm.json";
+import penguinAngry from "../assets/animations/penguin/angry.json";
 
 interface PetCompanionProps {
   pet: Pet;

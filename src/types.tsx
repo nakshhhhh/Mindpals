@@ -1,57 +1,21 @@
-export type PetType = 'cat' | 'dog' | 'penguin' | 'rabbit';
+// src/types.tsx
 
 export interface Pet {
+  name: string;
+  emoji: string;
   color: string;
-  id: string;           // or number if you prefer
-  name: string;
-  emoji: string;        // e.g. "🐶"
-  type: PetType;        // used in petAnimations[pet.type]
-  description: string;
-}
-
-// User type for both regular users and therapists
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  username: string;
-  user_type: 'user' | 'therapist';
-  is_Premium: boolean;
-  createdAt: Date;
-  selected_pet: string | null;
-  coins: number;
-  journal_entries: JournalEntry[];
-  pet_mood: 'happy' | 'sad' | 'calm' | 'angry' | 'excited' | 'anxious' | 'irritated' | 'frustrated' | 'content' | 'energetic';
-  // Therapist-specific fields (optional for regular users)
-  specialization?: string | null;
-  experience_years?: number | null;
-  rating?: number | null;
-  response_time_label?: string | null;
-  languages?: string[] | null;
-  bio?: string | null;
-  is_online?: boolean;
-}
-
-export interface JournalEntry {
-  id?: string;
-  mood: 'happy' | 'sad' | 'calm' | 'anxious' | 'excited' | 'angry' | 'irritated' | 'frustrated' | 'content' | 'energetic';
-  content: string;
-  date: Date;
-  confidence?: number;
-  aiAnalysis?: string;
+  type: 'dog' | 'cat' | 'rabbit' | 'penguin'; // Added type property
+  description?: string; // Added description property
 }
 
 export type Profile = {
   id: string;
   updated_at?: string;
-  email?: string;
   username: string;
   full_name?: string;
-  name?: string;
   avatar_url?: string;
   website?: string;
   coins: number;
-  user_type?: 'user' | 'therapist';
   pet_type?: string;
   pet_name?: string;
   pet_hunger?: number;
@@ -59,13 +23,78 @@ export type Profile = {
   pet_health?: number;
   last_fed?: string;
   last_played?: string;
-  // Therapist-specific fields
-  specialization?: string | null;
-  experience_years?: number | null;
-  rating?: number | null;
-  response_time_label?: string | null;
-  languages?: string[] | null;
-  bio?: string | null;
-  is_online?: boolean;
 };
 
+export interface User {
+  id: string;
+  email: string;
+  name?: string;
+  username?: string;
+  user_type?: 'user' | 'therapist';
+  is_Premium?: boolean;
+  createdAt?: Date;
+  selected_pet?: Pet | null;
+  coins?: number;
+  journal_entries?: any[];
+  pet_mood?: string;
+}
+
+export interface TherapistProfile {
+  id: string; // auth user id
+  name: string;
+  specialization?: string;
+  experience?: string;
+  description?: string;
+  avatar?: string;
+  rating?: number;
+  languages?: string[];
+  response_time?: string;
+  price?: number;
+}
+
+export interface TherapistRequest {
+  id: string;
+  user_id: string;
+  therapist_id: string;
+  message?: string;
+  status: 'pending'|'accepted'|'rejected';
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  chat_id: string;
+  sender_id: string;
+  receiver_id: string;
+  message: string;
+  created_at: string;
+}
+
+// Journal Entry type
+export interface JournalEntry {
+  mood: "happy" | "sad" | "calm" | "anxious" | "excited" | "angry" | "irritated" | "frustrated" | "content" | "energetic";
+  content: string;
+  date: Date;
+  confidence?: number;
+  aiAnalysis?: string;
+}
+
+// Mood Analytics types
+export interface MoodAnalytics {
+  totalEntries: number;
+  positiveCount: number;
+  negativeCount: number;
+  neutralCount: number;
+  moodDistribution: { name: string; value: number; color: string }[];
+  trend: 'improving' | 'declining' | 'stable';
+  suggestions: string[];
+  rewards: MoodReward[];
+}
+
+export interface MoodReward {
+  type: string;
+  title: string;
+  description: string;
+  emoji: string;
+  coinReward: number;
+}

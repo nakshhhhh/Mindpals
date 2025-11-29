@@ -15,11 +15,15 @@ import { motion } from "framer-motion";
 import MindPalLeaderboard from "./components/mindpal_leaderboard";
 import { Pet, User } from './types';
 import { supabase } from "./utils/supabase/client";
-import { AuthScreen } from "./components/AuthScreen";
 import { GuestModeReminder } from "./components/GuestModeReminder";
-import { TherapistDashboard } from "./components/TherapistDashboard";
-import { TherapistScreen } from "./components/TherapistScreen";
-import { TherapistLoginPage } from "./components/TherapistLoginPage";
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { TherapistDashboard } from './components/TherapistDashboard';
+import { TherapistScreen } from './components/TherapistScreen';
+import { HomeDashboard } from './components/HomeDashboard';
+import { UnifiedAuthScreen } from './components/UnifiedAuthScreen';
+import './styles/globals.css';
+
+
 
 interface JournalEntry {
   mood:
@@ -54,10 +58,35 @@ type Screen =
   | "therapist-login";
 type PetMood = "happy" | "sad" | "calm" | "angry";
 
-// Extending the User type locally to include is_anonymous without modifying the central types.tsx
-type AppUser = User & { is_anonymous?: boolean };
+// Extending the User type locally to include additional fields
+type AppUser = User & { 
+  is_anonymous?: boolean;
+  selected_pet?: Pet | null;
+  coins?: number;
+  journal_entries?: JournalEntry[];
+  pet_mood?: PetMood;
+  is_Premium?: boolean;
+};
 
-export default function App() {
+function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+
+        {/* DEFAULT USER DASHBOARD */}
+        <Route path="/" element={<AppDashboard />} />
+
+        {/* THERAPIST PAGES */}
+        <Route path="/therapist/dashboard" element={<TherapistDashboard onBack={() => {}} />} />
+        <Route path="/therapists" element={<TherapistScreen onBack={() => window.history.back()} />} />
+
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function AppDashboard() {
+
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -94,6 +123,7 @@ export default function App() {
           }
         } else {
           console.log('User row fetched successfully:', userRow);
+          console.log('All user row columns:', Object.keys(userRow || {}));
         }
 
         // If user doesn't exist in users table, create a row with defaults
@@ -123,6 +153,81 @@ export default function App() {
           }
         }
 
+        // Determine if user is a therapist by checking therapists table or auth metadata
+        let userRole = 'user';
+        
+        // 1) Check session.user.user_metadata.role (set at signup)
+        const metaRole = (session?.user?.user_metadata as any)?.role;
+        if (metaRole === 'therapist') {
+          console.log('User metadata indicates therapist role');
+          userRole = 'therapist';
+          
+          // Ensure a therapist profile exists; if not, attempt to create a minimal profile
+          try {
+            const { data: existing, error: existErr } = await supabase
+              .from('therapists')
+              .select('id')
+              .eq('id', session.user.id)
+              .single();
+            if (!existing) {
+              console.log('No therapist profile found; creating minimal profile');
+              const nameFromMeta = (session?.user?.user_metadata as any)?.full_name || session.user.email || 'Therapist';
+              const { error: insertErr } = await supabase.from('therapists').insert({
+                id: session.user.id,
+                name: nameFromMeta,
+                specialization: null,
+                experience: null,
+                description: null,
+                avatar: null,
+                languages: [],
+                response_time: null,
+                price: null,
+                rating: 5,
+              });
+              if (insertErr) {
+                console.warn('Could not auto-create therapist profile (RLS or other):', insertErr.message);
+              } else {
+                console.log('Minimal therapist profile created');
+                
+                // Also create profiles entry
+                try {
+                  await supabase.from('profiles').insert({
+                    id: session.user.id,
+                    username: nameFromMeta,
+                    name: nameFromMeta,
+                    user_type: 'therapist',
+                    is_online: false,
+                    is_premium: false,
+                    rating: 5,
+                  });
+                } catch (profileErr) {
+                  console.warn('Could not create profiles table entry:', profileErr);
+                }
+              }
+            }
+          } catch (err) {
+            console.warn('Error while ensuring therapist profile exists:', err);
+          }
+        } else {
+          // 2) Check therapists table as a fallback
+          try {
+            const { data: therapistProfile } = await supabase
+              .from('therapists')
+              .select('id')
+              .eq('id', session.user.id)
+              .single();
+            if (therapistProfile) {
+              console.log('Found therapist profile, determined user is a therapist');
+              userRole = 'therapist';
+            }
+          } catch (e) {
+            console.warn('Error checking therapists table for role:', e);
+          }
+        }
+        
+        // Set the role in finalUser for later use
+        finalUser = { ...finalUser, user_type: userRole };
+
         // Fetch journal entries for this user
         const { data: journalRows, error: journalError } = await supabase
           .from('journal_entries')
@@ -150,13 +255,13 @@ export default function App() {
           username: finalUser?.username || session.user.user_metadata?.username || 'Guest',
           user_type: finalUser?.user_type || 'user',
           is_Premium: finalUser?.is_premium || false,
-          createdAt: new Date(session.user.created_at),
           selected_pet: finalUser?.selected_pet,
           coins: finalUser?.coins || 100,
           journal_entries: journalEntries,
           pet_mood: finalUser?.pet_mood || 'calm',
         };
 
+        console.log('Setting user with type:', userData.user_type, 'Full userData:', userData);
         setUser(userData);
         // Pre-load journal entries into local state
         setJournalEntries(journalEntries);
@@ -170,21 +275,12 @@ export default function App() {
 
     (async () => {
       try {
-        // Handle redirect callback tokens if present in URL
-        const { data, error } = await supabase.auth.getSessionFromUrl({ storeSession: true });
-        if (error) console.debug('getSessionFromUrl error (may be fine):', error);
-        if (data?.session) console.debug('Session obtained from URL');
-      } catch (e) {
-        console.debug('Error processing auth redirect URL:', e);
-      }
-
-      // If there's already a session stored (user previously signed in), fetch and handle it
-      try {
+        // If there's already a session stored (user previously signed in), fetch and handle it
         const { data: sessionData } = await supabase.auth.getSession();
         const existingSession = (sessionData as any)?.session;
         if (existingSession) await handleSession(existingSession);
       } catch (e) {
-        // ignore
+        console.debug('Error fetching session:', e);
       }
 
       // Subscribe to auth state changes
@@ -256,7 +352,7 @@ export default function App() {
   }, [user]);
 
   // Save data to Supabase (users table or journal_entries table)
-  const saveData = async (data: Partial<User>) => {
+  const saveData = async (data: any) => {
     if (!user) {
       console.debug('saveData skipped: no user', data);
       return { error: 'no-user' };
@@ -270,7 +366,10 @@ export default function App() {
       // Extract fields that go to the users table
       const userFields: any = {};
       if ('coins' in data) userFields.coins = data.coins;
-      if ('selected_pet' in data) userFields.pet_id = data.selected_pet;
+      // Note: pet_id should be an integer ID from the pets table.
+      // selectedPet here is a Pet object, not a DB id, so we skip it for now.
+      // TODO: Implement proper pet ID mapping after setting up pets table
+      // if ('selected_pet' in data && data.selected_pet?.id) userFields.pet_id = data.selected_pet.id;
       if ('pet_mood' in data) userFields.pet_mood = data.pet_mood;
       if ('is_premium' in data) userFields.is_premium = data.is_premium;
 
@@ -304,9 +403,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    if(selectedPet){
-      saveData({ selected_pet: selectedPet });
-    }
+    // TODO: Implement pet saving after setting up proper pet ID mapping
+    // For now, selectedPet is stored in-memory and displayed in UI
+    // if(selectedPet){
+    //   saveData({ selected_pet: selectedPet });
+    // }
   }, [selectedPet]);
 
   useEffect(() => {
@@ -476,15 +577,26 @@ export default function App() {
   };
   
     const handleLogout = async () => {
-        await supabase.auth.signOut();
+      try {
+        // Sign out from Supabase first
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          console.error('Logout error:', error);
+        }
+      
+        // Clear local state
         setUser(null);
         setCurrentScreen('pet-selection');
-        // Clear all local state
         setSelectedPet(null);
         setCoins(100);
         setJournalEntries([]);
         setPetMood('calm');
         setis_Premium(false);
+        setLoading(false);
+      } catch (err) {
+        console.error('Unexpected logout error:', err);
+        setLoading(false);
+      }
     };
 
     const handleGoToSignUp = async () => {
@@ -523,7 +635,7 @@ export default function App() {
   };
 
   if (loading) {
-     return (
+    return (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-100 to-teal-100">
             <div className="w-16 h-16 border-4 border-purple-300 border-t-purple-600 rounded-full animate-spin"></div>
         </div>
@@ -531,14 +643,16 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthScreen onAuthSuccess={() => {}} />;
+    return <UnifiedAuthScreen />;
   }
   
+  // Check if user is therapist - log for debugging
+  console.log('User type check:', user.user_type, 'Full user:', user);
+  
   if (user.user_type === 'therapist') {
+    console.log('Rendering therapist dashboard');
     return <TherapistDashboard onBack={() => {}} />;
   }
-
-
   if (showWelcomeAnimation) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden bg-gradient-to-br from-violet-100 via-blue-50 to-teal-100">
@@ -722,7 +836,7 @@ export default function App() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl text-gray-800 mb-2 font-medium">
-              Hello, {user.username}! 👋
+              Hello, {user?.username}! 👋
             </h1>
             <p className="text-gray-600">
               How are you feeling today?
@@ -776,7 +890,7 @@ export default function App() {
         {selectedPet && (
             <div className="mb-8">
             <PetCompanion
-                pet={selectedPet}
+                pet={selectedPet!}
                 mood={petMood}
                 lastJournaled={lastJournaled || undefined}
             />
@@ -1141,6 +1255,8 @@ export default function App() {
             )}
           </Card>
         )}
+
+        
 
         {/* Risk Nudge Modal */}
         {showRiskNudge && (
@@ -1508,4 +1624,8 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+export default function App() {
+  return <AppRouter />;
 }

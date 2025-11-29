@@ -1,24 +1,20 @@
 import { useState } from "react";
-import { motion } from "motion/react";
+import { motion } from "framer-motion";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Profile as User } from "../types";
 import { supabase } from '../utils/supabase/client';
 import { TherapistLoginPage } from "./TherapistLoginPage";
-import { TherapistRegistration } from "./TherapistRegistration";
 
 interface AuthScreenProps {
   onAuthSuccess: (user: User) => void;
 }
 
-type AuthMode = "login" | "signup" | "welcome" | "role-select";
-type UserRole = "user" | "therapist" | null;
+type AuthMode = "login" | "signup" | "welcome";
 
 export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
   const [isTherapistLogin, setIsTherapistLogin] = useState(false);
-  const [isTherapistRegistration, setIsTherapistRegistration] = useState(false);
   const [mode, setMode] = useState<AuthMode>("welcome");
-  const [userRole, setUserRole] = useState<UserRole>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,9 +35,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
         if (password !== confirmPassword) {
           throw new Error("Passwords don't match");
         }
-        
-        // Create auth user and profile (for regular users only)
-        // The Auth trigger will automatically create a profile row with this metadata
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
@@ -49,7 +42,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
             data: {
               full_name: name,
               username: username,
-              user_type: 'user',
             },
           },
         });
@@ -61,9 +53,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           setIsLoading(false);
           return;
         }
-
-        // Profile is automatically created by Auth trigger
-        // No need to insert manually
 
       } else if (mode === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -121,108 +110,7 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
         onBack={() => setIsTherapistLogin(false)}
         onLoginSuccess={onAuthSuccess}
       />
-    );
-  }
-
-  if (isTherapistRegistration) {
-    return (
-      <TherapistRegistration
-        onBack={() => setIsTherapistRegistration(false)}
-        onRegistrationSuccess={onAuthSuccess}
-      />
-    );
-  }
-
-  // Role selection screen for signup
-  if (mode === "role-select") {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden bg-gradient-to-br from-violet-100 via-blue-50 to-teal-100 p-6">
-        <motion.div
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.8, type: "spring" }}
-          className="text-center z-10 max-w-2xl w-full"
-        >
-          <div className="mb-8">
-            <div className="text-6xl mb-4">🎯</div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent mb-2">
-              Choose Your Role
-            </h1>
-            <p className="text-gray-600">
-              Are you here as a user seeking support, or as a mental health professional?
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-            {/* Regular User Card */}
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                setUserRole("user");
-                setMode("signup");
-              }}
-              className="cursor-pointer"
-            >
-              <Card className="p-8 bg-white/80 backdrop-blur-sm border-2 border-purple-200 hover:border-purple-500 shadow-xl rounded-2xl h-full transition-all">
-                <div className="text-5xl mb-4">🌱</div>
-                <h3 className="text-xl font-bold text-gray-800 mb-2">I'm a User</h3>
-                <p className="text-gray-600 mb-6">
-                  I'm looking for mental wellness support and want to adopt a virtual pet companion
-                </p>
-                <ul className="text-left text-sm text-gray-600 space-y-2 mb-6">
-                  <li>✓ Virtual pet companion</li>
-                  <li>✓ Mood tracking & journaling</li>
-                  <li>✓ Wellness games & activities</li>
-                  <li>✓ Community features</li>
-                </ul>
-                <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-xl font-medium">
-                  Sign Up as User
-                </Button>
-              </Card>
-            </motion.div>
-
-            {/* Therapist Card */}
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                setIsTherapistRegistration(true);
-              }}
-              className="cursor-pointer"
-            >
-              <Card className="p-8 bg-white/80 backdrop-blur-sm border-2 border-teal-200 hover:border-teal-500 shadow-xl rounded-2xl h-full transition-all">
-                <div className="text-5xl mb-4">👨‍⚕️</div>
-                <h3 className="text-xl font-bold text-gray-800 mb-2">I'm a Therapist</h3>
-                <p className="text-gray-600 mb-6">
-                  I'm a licensed mental health professional joining MindPal to support users
-                </p>
-                <ul className="text-left text-sm text-gray-600 space-y-2 mb-6">
-                  <li>✓ Professional dashboard</li>
-                  <li>✓ Client management tools</li>
-                  <li>✓ Verified credentials badge</li>
-                  <li>✓ Enhanced analytics</li>
-                </ul>
-                <Button className="w-full bg-gradient-to-r from-teal-500 to-blue-500 hover:from-teal-600 hover:to-blue-600 text-white rounded-xl font-medium">
-                  Register as Therapist
-                </Button>
-              </Card>
-            </motion.div>
-          </div>
-
-          <Button
-            onClick={() => {
-              setMode("welcome");
-              setUserRole(null);
-            }}
-            variant="ghost"
-            className="text-gray-600 hover:text-gray-800"
-          >
-            ← Back
-          </Button>
-        </motion.div>
-      </div>
-    );
+    )
   }
 
   if (mode === "welcome") {
@@ -271,7 +159,7 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           <Card className="p-8 bg-white/80 backdrop-blur-sm border-0 shadow-2xl rounded-2xl">
             <div className="space-y-4">
               <Button
-                onClick={() => setMode("role-select")}
+                onClick={() => setMode("signup")}
                 className="w-full h-12 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-xl font-medium text-lg"
               >
                 Create Account
@@ -308,6 +196,14 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
                 className="w-full h-12 rounded-xl font-medium text-lg text-gray-600 hover:bg-gray-50"
               >
                 Continue as Guest
+              </Button>
+
+              <Button
+                onClick={() => setIsTherapistLogin(true)}
+                variant="ghost"
+                className="w-full h-12 rounded-xl font-medium text-lg text-gray-600 hover:bg-gray-50"
+              >
+                Therapist Login
               </Button>
 
               <p className="text-xs text-gray-500 text-center mt-4">
